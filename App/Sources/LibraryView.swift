@@ -234,14 +234,23 @@ private struct FetchServiceSettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var apiKey = ""
-    @State private var isConfigured = AppConfiguration.fetchServiceAPIKey != nil
+    @State private var worker = AppConfiguration.useWorker
+    @State private var isConfigured = (AppConfiguration.useWorker ? AppConfiguration.workerKey : AppConfiguration.fetchServiceAPIKey) != nil
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Fetch Service") {
+                    Picker("Resolver", selection: $worker) {
+                        Text("Cobalt").tag(false)
+                        Text("Cloudflare").tag(true)
+                    }
+                    .onChange(of: worker) { _, selected in
+                        apiKey = ""
+                        isConfigured = (selected ? AppConfiguration.workerKey : AppConfiguration.fetchServiceAPIKey) != nil
+                    }
                     LabeledContent("URL") {
-                        Text(AppConfiguration.default.fetchServiceBaseURL.host ?? "Unavailable")
+                        Text((worker ? AppConfiguration.workerURL : AppConfiguration.default.fetchServiceBaseURL).host ?? "Unavailable")
                             .foregroundStyle(.secondary)
                     }
 
@@ -263,7 +272,8 @@ private struct FetchServiceSettingsView: View {
                 if isConfigured {
                     Section {
                         Button("Remove API Key", role: .destructive) {
-                            AppConfiguration.saveFetchServiceAPIKey(nil)
+                            if worker { AppConfiguration.saveWorkerKey(nil) }
+                            else { AppConfiguration.saveFetchServiceAPIKey(nil) }
                             apiKey = ""
                             isConfigured = false
                         }
@@ -281,10 +291,14 @@ private struct FetchServiceSettingsView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        AppConfiguration.saveFetchServiceAPIKey(apiKey)
+                        if !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            if worker { AppConfiguration.saveWorkerKey(apiKey) }
+                            else { AppConfiguration.saveFetchServiceAPIKey(apiKey) }
+                        }
+                        AppConfiguration.useWorker = worker
                         dismiss()
                     }
-                    .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(worker && !isConfigured && apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }

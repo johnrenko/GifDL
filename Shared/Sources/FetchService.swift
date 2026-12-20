@@ -19,8 +19,18 @@ struct FetchService: FetchServicing {
     let session: URLSession
 
     func submit(url: URL) async throws -> FetchResolutionResponse {
-        let requestURL = baseURL.appending(path: "resolve")
-        var request = authorizedRequest(url: requestURL)
+        let types = ["mp4": "video/mp4", "mov": "video/quicktime", "m4v": "video/x-m4v",
+                     "webm": "video/webm", "png": "image/png", "gif": "image/gif",
+                     "jpg": "image/jpeg", "jpeg": "image/jpeg"]
+        if let mime = types[url.pathExtension.lowercased()], ["https", "http"].contains(url.scheme?.lowercased()) {
+            return FetchResolutionResponse(status: "ready", mediaURL: url.absoluteString,
+                                           filename: url.lastPathComponent, mimeType: mime)
+        }
+        let worker = AppConfiguration.useWorker
+        let requestURL = (worker ? AppConfiguration.workerURL : baseURL).appending(path: "resolve")
+        var request = FetchServiceRequestFactory.authorizedRequest(
+            url: requestURL, apiKey: worker ? AppConfiguration.workerKey : AppConfiguration.fetchServiceAPIKey
+        )
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["url": url.absoluteString])

@@ -97,7 +97,7 @@ final class ImportProcessor: ImportProcessing {
         do {
             if let remoteMediaURL = item.remoteMediaURL {
                 diagnostics.log("app: continuing remote media download for \(item.id)")
-                try await downloadRemoteMedia(item: item, remoteMediaURL: remoteMediaURL)
+                try await downloadRemoteMedia(item: item, remoteMediaURL: remoteMediaURL, refreshIfExpired: true)
                 return
             }
 
@@ -174,7 +174,7 @@ final class ImportProcessor: ImportProcessing {
         }
     }
 
-    private func downloadRemoteMedia(item: ImportedMedia, remoteMediaURL: String) async throws {
+    private func downloadRemoteMedia(item: ImportedMedia, remoteMediaURL: String, refreshIfExpired: Bool = false) async throws {
         guard let remoteURL = URL(string: remoteMediaURL) else {
             var failed = item
             failed.status = .failed
@@ -202,6 +202,13 @@ final class ImportProcessor: ImportProcessing {
             try store.upsert(mutableItem)
             diagnostics.log("app: downloaded remote media \(descriptor.url.lastPathComponent)")
         } catch {
+            if refreshIfExpired, error is MediaDownloadError, item.sourceType == .url,
+               let source = URL(string: item.originalSource), source != remoteURL {
+                let fresh = try await fetchService.submit(url: source)
+                mutableItem.remoteMediaURL = nil
+                try await handleResolution(item: mutableItem, response: fresh)
+                return
+            }
             try persistRetryableFailure(for: mutableItem, message: error.localizedDescription)
             diagnostics.log("app: download failed for \(item.id) error=\(error.localizedDescription)")
         }

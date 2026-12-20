@@ -193,7 +193,7 @@ final class ShareViewController: UIViewController {
                 errorMessage: error.localizedDescription
             )
             try sharedStore.append(failed)
-            diagnostics.log("extension: URL submit failed \(sourceURL.absoluteString) error=\(error.localizedDescription)")
+            diagnostics.log("extension: URL submit failed")
             return
         }
 
@@ -221,7 +221,7 @@ final class ShareViewController: UIViewController {
             errorMessage: response.errorMessage
         )
         try sharedStore.append(pending)
-        diagnostics.log("extension: appended URL import status=\(response.status) source=\(sourceURL.absoluteString)")
+        diagnostics.log("extension: appended URL import status=\(response.status)")
     }
 }
 

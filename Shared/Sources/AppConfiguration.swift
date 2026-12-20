@@ -11,6 +11,24 @@ struct AppConfiguration {
         fetchServiceBaseURL: URL(string: ProcessInfo.processInfo.environment["MEMEDROP_FETCH_BASE_URL"] ?? "https://homeserver.tail4fc390.ts.net")!
     )
 
+    static let workerURL = URL(string: "https://gifdl-resolver-prototype.couplegoals.workers.dev")!
+    private static let workerKeyName = "MEMEDROP_WORKER_KEY"
+    private static var defaults: UserDefaults? { UserDefaults(suiteName: Self.default.appGroupID) }
+
+    static var workerKey: String? {
+        normalizedAPIKey(ProcessInfo.processInfo.environment[workerKeyName])
+            ?? normalizedAPIKey(defaults?.string(forKey: workerKeyName))
+    }
+
+    static var useWorker: Bool {
+        get { defaults?.object(forKey: "useCloudflare") as? Bool ?? true }
+        set { defaults?.set(newValue, forKey: "useCloudflare") }
+    }
+
+    static func saveWorkerKey(_ value: String?) {
+        defaults?.set(normalizedAPIKey(value), forKey: workerKeyName)
+    }
+
     static var fetchServiceAPIKey: String? {
         if let environmentValue = normalizedAPIKey(
             ProcessInfo.processInfo.environment[fetchServiceAPIKeyDefaultsKey]

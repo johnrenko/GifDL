@@ -1,6 +1,29 @@
 import XCTest
 
 final class MemeDropTests: XCTestCase {
+    func testDownloadRequiresSuccessfulMediaResponse() {
+        func accepts(_ code: Int, _ type: String, _ bytes: String) -> Bool {
+            let response = HTTPURLResponse(url: URL(string: "https://example.org/a")!,
+                statusCode: code, httpVersion: nil, headerFields: ["Content-Type": type])!
+            return RemoteDownloader.accepts(response, prefix: Data(bytes.utf8))
+        }
+        XCTAssertFalse(accepts(403, "video/mp4", "0000ftyp"))
+        XCTAssertFalse(accepts(200, "text/html", "<html>"))
+        XCTAssertFalse(accepts(200, "video/mp4", "<html>"))
+        XCTAssertFalse(accepts(200, "video/mp4", ""))
+        XCTAssertTrue(accepts(200, "application/octet-stream", "0000ftyp"))
+        XCTAssertTrue(accepts(200, "image/gif", "GIF89a"))
+    }
+
+    func testDirectImportPreservesQueryWithoutResolver() async throws {
+        let url = URL(string: "https://cdn.example.org/movie.mp4?signature=example")!
+        let service = FetchService(baseURL: URL(string: "https://offline.invalid")!, session: .shared)
+        let result = try await service.submit(url: url)
+        XCTAssertEqual(result.mediaURL, url.absoluteString)
+        XCTAssertEqual(result.filename, "movie.mp4")
+        XCTAssertEqual(result.mimeType, "video/mp4")
+    }
+
     func testImportedMediaFromPendingImportStartsPending() throws {
         let store = try LibraryStore(configuration: .default, fileManager: .default)
         let pending = PendingImport(
